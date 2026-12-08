@@ -16,6 +16,7 @@ const dashboardRoutes = require('./routes/dashboard');
 const campusRoutes = require('./routes/campuses');
 const taskRoutes = require('./routes/tasks');
 const notificationRoutes = require('./routes/notifications');
+const mockRoutes = require('./routes/mock');
 
 const app = express();
 app.use(helmet());
@@ -41,6 +42,7 @@ app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/campuses', campusRoutes);
 app.use('/api/tasks', taskRoutes);
 app.use('/api/notifications', notificationRoutes);
+app.use('/api/mock-accreditation', mockRoutes);
 
 app.use((req, res) => res.status(404).json({ error: 'Not found' }));
 // eslint-disable-next-line no-unused-vars

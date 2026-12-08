@@ -46,6 +46,16 @@ export default function Shell() {
           <NavLink to="/tasks" className={({ isActive }) => (isActive ? 'active' : '')}>
             <span className="num">✦</span> My Tasks
           </NavLink>
+          {['super_admin', 'iqac', 'campus_director', 'department_director'].includes(user?.role) && (
+            <NavLink to="/mock" className={({ isActive }) => (isActive ? 'active' : '')}>
+              <span className="num">◎</span> Mock Accreditation
+            </NavLink>
+          )}
+          {['super_admin', 'iqac'].includes(user?.role) && (
+            <NavLink to="/formulas" className={({ isActive }) => (isActive ? 'active' : '')}>
+              <span className="num">ƒ</span> Formula Builder
+            </NavLink>
+          )}
           {['super_admin', 'iqac', 'campus_director'].includes(user?.role) && (
             <NavLink to="/admin" className={({ isActive }) => (isActive ? 'active' : '')}>
               <span className="num">⚙</span> Administration

@@ -6,6 +6,8 @@ import Dashboard from './pages/Dashboard';
 import Criteria from './pages/Criteria';
 import Tasks from './pages/Tasks';
 import Admin from './pages/Admin';
+import MockAccreditation from './pages/MockAccreditation';
+import FormulaBuilder from './pages/FormulaBuilder';
 import Shell from './components/Shell';
 
 function Protected({ children }) {
@@ -21,6 +23,12 @@ function AdminOnly({ children }) {
   return children;
 }
 
+function IqacOnly({ children }) {
+  const { user } = useAuth();
+  if (!['super_admin', 'iqac'].includes(user.role)) return <Navigate to="/" replace />;
+  return children;
+}
+
 export default function App() {
   return (
     <AuthProvider>
@@ -31,7 +39,9 @@ export default function App() {
             <Route index element={<Dashboard />} />
             <Route path="criteria" element={<Criteria />} />
             <Route path="tasks" element={<Tasks />} />
+            <Route path="mock" element={<MockAccreditation />} />
             <Route path="admin" element={<AdminOnly><Admin /></AdminOnly>} />
+            <Route path="formulas" element={<IqacOnly><FormulaBuilder /></IqacOnly>} />
           </Route>
         </Routes>
       </BrowserRouter>

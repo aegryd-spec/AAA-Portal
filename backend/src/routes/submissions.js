@@ -1,5 +1,6 @@
 const express = require('express');
 const pool = require('../config/db');
+const { evaluateFormula, bandForValue } = require('../config/formula');
 const { requireAuth, requireRole, scopeToOwnSchool } = require('../middleware/auth');
 const { visibleDepartmentIds } = require('../middleware/scope');
 
@@ -59,22 +60,46 @@ router.get('/', requireAuth, scopeToOwnSchool, async (req, res) => {
 
 // Get / create-on-demand a single school's submission for one metric+cycle (upsert draft)
 router.post('/upsert', requireAuth, scopeToOwnSchool, async (req, res) => {
-  const { audit_cycle_id, metric_id, response_text, self_score } = req.body;
+  const { audit_cycle_id, metric_id, response_text, data_values } = req.body;
+  let { self_score } = req.body;
   const school_id = ['super_admin', 'iqac'].includes(req.user.role) ? req.body.school_id : req.user.school_id;
   if (!audit_cycle_id || !metric_id || !school_id) {
     return res.status(400).json({ error: 'audit_cycle_id, metric_id, school_id required' });
   }
 
+  // If the metric has a formula and raw data was supplied, compute the value and
+  // band automatically — the score is then calculation-based, not hand-entered.
+  let computed_value = null;
+  let computed_band = null;
+  const { rows: mrows } = await pool.query('SELECT formula_expr FROM metrics WHERE id = $1', [metric_id]);
+  const formula = mrows[0] && mrows[0].formula_expr;
+  if (formula && data_values && typeof data_values === 'object') {
+    try {
+      const v = evaluateFormula(formula, data_values);
+      if (v !== null) {
+        computed_value = Math.round(v * 100) / 100;
+        const { rows: bands } = await pool.query(
+          'SELECT band, min_value, max_value FROM metric_bands WHERE metric_id = $1 ORDER BY band DESC', [metric_id]);
+        computed_band = bandForValue(computed_value, bands);
+        if (computed_band !== null) self_score = computed_band; // auto score
+      }
+    } catch { /* bad formula/data — leave computed null, keep manual self_score */ }
+  }
+
   const { rows } = await pool.query(
-    `INSERT INTO submissions (audit_cycle_id, metric_id, school_id, response_text, self_score, submitted_by, status)
-     VALUES ($1,$2,$3,$4,$5,$6,'draft')
+    `INSERT INTO submissions (audit_cycle_id, metric_id, school_id, response_text, self_score, data_values, computed_value, computed_band, submitted_by, status)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'draft')
      ON CONFLICT (audit_cycle_id, metric_id, school_id)
      DO UPDATE SET response_text = EXCLUDED.response_text,
                    self_score = EXCLUDED.self_score,
+                   data_values = EXCLUDED.data_values,
+                   computed_value = EXCLUDED.computed_value,
+                   computed_band = EXCLUDED.computed_band,
                    updated_at = now()
      WHERE submissions.status IN ('draft','clarification_requested')
      RETURNING *`,
-    [audit_cycle_id, metric_id, school_id, response_text, self_score, req.user.sub]
+    [audit_cycle_id, metric_id, school_id, response_text, self_score,
+     data_values ? JSON.stringify(data_values) : null, computed_value, computed_band, req.user.sub]
   );
   if (!rows[0]) {
     return res.status(409).json({ error: 'Submission is locked (not in an editable state)' });

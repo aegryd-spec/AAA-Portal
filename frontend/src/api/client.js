@@ -29,6 +29,7 @@ export const api = {
   login: (email, password) => request('/auth/login', { method: 'POST', body: { email, password } }),
   me: () => request('/auth/me'),
   criteriaTree: () => request('/criteria'),
+  saveFormula: (metricId, payload) => request(`/criteria/metrics/${metricId}/formula`, { method: 'PUT', body: payload }),
   schools: () => request('/admin/schools'),
   auditCycles: () => request('/admin/audit-cycles'),
   roles: () => request('/admin/roles'),
@@ -76,6 +77,25 @@ export const api = {
   notifications: () => request('/notifications'),
   markRead: (id) => request(`/notifications/${id}/read`, { method: 'POST' }),
   markAllRead: () => request('/notifications/read-all', { method: 'POST' }),
+  // Mock accreditation
+  mockAccreditation: (params) => {
+    const qs = new URLSearchParams(params).toString();
+    return request(`/mock-accreditation${qs ? `?${qs}` : ''}`);
+  },
 };
+
+// Download a metric's data template with the auth header, then save it.
+export async function downloadTemplate(code) {
+  const res = await fetch(`${BASE}/criteria/metrics/${code}/template`, {
+    headers: { Authorization: `Bearer ${getToken()}` },
+  });
+  if (!res.ok) throw new Error('No template available');
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = `AAA_DataTemplate_${code}.xlsx`;
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+}
 
 export { getToken };
