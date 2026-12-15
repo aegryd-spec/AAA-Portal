@@ -4,7 +4,8 @@
 let pool;
 
 if (process.env.DATABASE_URL) {
-  const { Pool } = require('@neondatabase/serverless');
+  const { Pool, neonConfig } = require('@neondatabase/serverless');
+  neonConfig.webSocketConstructor = require('ws');
   pool = new Pool({ connectionString: process.env.DATABASE_URL });
 } else {
   const { Pool } = require('pg');
